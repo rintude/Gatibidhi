@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>গতিবিধি - স্টেপ ট্রেকার</title>
+    <style>
+        :root {
+            --primary-color: #2ecc71;
+            --bg-dark: #121212;
+            --card-bg: #1e1e1e;
+            --text-white: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            margin: 0; padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-white);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 450px;
+            height: 100vh;
+            background: radial-gradient(circle at top, #2c3e50, #000);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            position: relative;
+        }
+
+        header {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 32px;
+            color: var(--primary-color);
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(46, 204, 113, 0.5);
+        }
+
+        /* মেইন সার্কেল ডিসপ্লে */
+        .step-circle {
+            width: 250px;
+            height: 250px;
+            border: 8px solid #333;
+            border-top: 8px solid var(--primary-color);
+            border-radius: 50%;
+            margin: 50px 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 20px rgba(46, 204, 113, 0.2);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+
+        .step-count {
+            font-size: 60px;
+            font-weight: bold;
+        }
+
+        .label {
+            font-size: 18px;
+            color: #aaa;
+        }
+
+        /* ডাটা কার্ড */
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 12px;
+            text-align: center;
+            border-bottom: 3px solid var(--primary-color);
+        }
+
+        .card h3 { font-size: 22px; margin-bottom: 5px; }
+        .card p { font-size: 14px; color: #888; }
+
+        /* কন্ট্রোল বাটন */
+        .controls {
+            margin-top: auto;
+            margin-bottom: 40px;
+            width: 100%;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .start-btn {
+            background: var(--primary-color);
+            color: black;
+        }
+
+        .reset-btn {
+            background: #e74c3c;
+            color: white;
+            margin-top: 10px;
+            display: none;
+        }
+
+        footer {
+            position: absolute;
+            bottom: 10px;
+            font-size: 12px;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <h1>গতিবিধি</h1>
+        <p>আপনার প্রতিটি কদম আমাদের প্রেরণা</p>
+    </header>
+
+    <div class="step-circle">
+        <div class="step-count" id="steps">0</div>
+        <div class="label">স্টেপস</div>
+    </div>
+
+    <div class="info-grid">
+        <div class="card">
+            <h3 id="distance">0.0</h3>
+            <p>কিঃমিঃ (প্রায়)</p>
+        </div>
+        <div class="card">
+            <h3 id="calories">0</h3>
+            <p>ক্যালোরি</p>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="mainBtn" class="btn start-btn" onclick="startTracking()">ট্র্যাকিং শুরু করুন</button>
+        <button id="resetBtn" class="btn reset-btn" onclick="resetTracking()">রিসেট করুন</button>
+    </div>
+
+    <footer>© ২০২৪ - সর্বস্বত্ব সংরক্ষিত: বাবাই</footer>
+</div>
+
+<script>
+    let stepCount = 0;
+    let isTracking = false;
+    let lastAcceleration = { x: 0, y: 0, z: 0 };
+    let threshold = 12; // সেন্সর থ্রেশহোল্ড (এটি পরিবর্তন করে সেন্সিটিভিটি ঠিক করা যায়)
+
+    function startTracking() {
+        if (typeof DeviceMotionEvent.requestPermission === 'function') {
+            // iOS এর জন্য পারমিশন
+            DeviceMotionEvent.requestPermission().then(permissionState => {
+                if (permissionState === 'granted') {
+                    initTracker();
+                }
+            });
+        } else {
+            // Android বা অন্যান্য ডিভাইসের জন্য
+            initTracker();
+        }
+    }
+
+    function initTracker() {
+        if (!isTracking) {
+            isTracking = true;
+            document.getElementById('mainBtn').innerText = "চলমান...";
+            document.getElementById('mainBtn').style.opacity = "0.7";
+            document.getElementById('resetBtn').style.display = "block";
+
+            window.addEventListener('devicemotion', handleMotion);
+        }
+    }
+
+    function handleMotion(event) {
+        let acc = event.accelerationIncludingGravity;
+        if (!acc) return;
+
+        let deltaX = Math.abs(lastAcceleration.x - acc.x);
+        let deltaY = Math.abs(lastAcceleration.y - acc.y);
+        let deltaZ = Math.abs(lastAcceleration.z - acc.z);
+
+        // যদি ঝাঁকুনি থ্রেশহোল্ডের বেশি হয় তবে স্টেপ কাউন্ট হবে
+        if ((deltaX + deltaY + deltaZ) > threshold) {
+            stepCount++;
+            updateUI();
+        }
+
+        lastAcceleration = {
+            x: acc.x,
+            y: acc.y,
+            z: acc.z
+        };
+    }
+
+    function updateUI() {
+        document.getElementById('steps').innerText = stepCount;
+        
+        // কিমি হিসাব (১০০০ স্টেপ = প্রায় ০.৮ কিমি)
+        let km = (stepCount * 0.0008).toFixed(2);
+        document.getElementById('distance').innerText = km;
+
+        // ক্যালোরি হিসাব (১ স্টেপ = প্রায় ০.০৪ ক্যালোরি)
+        let cal = Math.floor(stepCount * 0.04);
+        document.getElementById('calories').innerText = cal;
+    }
+
+    function resetTracking() {
+        if(confirm("আপনি কি সব ডাটা রিসেট করতে চান?")) {
+            stepCount = 0;
+            updateUI();
+        }
+    }
+
+    function stopTracking() {
+        window.removeEventListener('devicemotion', handleMotion);
+        isTracking = false;
+        document.getElementById('mainBtn').innerText = "আবার শুরু করুন";
+        document.getElementById('mainBtn').style.opacity = "1";
+    }
+</script>
+
+</body>
+</html>
